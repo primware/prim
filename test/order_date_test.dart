@@ -70,14 +70,12 @@ void main() {
       return requests.single;
     }
 
-    testWidgets('al crear (POST) envía DateOrdered con la hora actual en UTC', (tester) async {
-      final DateTime before = DateTime.now();
+    // DateOrdered lo pone el servidor (valor por defecto SYSDATE en C_Order.DateOrdered):
+    // la app no lo envía, para no depender de la hora del dispositivo.
+    testWidgets('al crear (POST) no envía DateOrdered', (tester) async {
       final http.Request request = await send(tester);
       expect(request.method, 'POST');
-
-      final String sent = jsonDecode(request.body)['DateOrdered'] as String;
-      expect(sent, endsWith('Z'));
-      expect(DateTime.parse(sent).difference(before).inSeconds.abs(), lessThan(5));
+      expect(jsonDecode(request.body) as Map, isNot(contains('DateOrdered')));
     });
 
     testWidgets('al actualizar (PUT) no envía DateOrdered', (tester) async {

@@ -5,7 +5,6 @@ import 'package:primware/views/Auth/config_view.dart';
 import 'package:primware/views/Auth/auth_funtions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:intl/intl.dart';
 import 'package:primware/API/token.api.dart';
 import 'package:primware/shared/custom_spacer.dart';
 import 'package:primware/views/Auth/login_view.dart';
@@ -668,16 +667,11 @@ class _MenuDrawerState extends State<MenuDrawer> {
       return;
     }
 
-    final String nowText = DateFormat(
-      'yyyy-MM-dd HH:mm:ss',
-    ).format(DateTime.now());
-
     try {
       final result = await postNewCloseCash(
         context: context,
         salesRepID: UserData.id,
         terminalID: POS.cPosID!,
-        dateTrx: nowText,
       );
 
       if (!mounted) return;

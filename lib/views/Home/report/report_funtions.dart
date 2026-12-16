@@ -135,17 +135,16 @@ Future<Map<String, dynamic>?> fetchCloseCash({required BuildContext context, req
 Future<Map<String, dynamic>> postNewCloseCash({
   int? salesRepID,
   required int terminalID,
-  required String dateTrx,
   required BuildContext context,
 }) async {
   try {
     await usuarioAuth(context: context);
-    final String dateTrxIso = formatCloseCashDateForApi(dateTrx);
 
+    // DateTrx no se envía: el servidor la asigna con su hora al crear el registro, para no
+    // depender del reloj ni de la zona horaria del dispositivo.
     final Map<String, dynamic> data = {
       if (salesRepID != null) "SalesRep_ID": {"id": salesRepID},
       "C_POS_ID": {"id": terminalID},
-      "DateTrx": dateTrxIso,
     };
 
     final response = await post(
