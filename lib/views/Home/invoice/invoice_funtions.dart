@@ -351,6 +351,7 @@ Future<Map<String, dynamic>> postInvoicePaymentBatch({
       message,
       level: 'ERROR',
       tag: 'postInvoicePaymentBatch',
+      status: response.statusCode,
     );
     return {'success': false, 'message': message};
   } catch (error) {

@@ -13,7 +13,15 @@ class Token {
 
 class CurrentLogMessage {
   static List<Map<String, dynamic>> log = [];
-  static void add(String message, {String level = 'INFO', String? tag}) {
+  static void Function(String operation, int? status)? onError;
+  static void add(
+    String message, {
+    String level = 'INFO',
+    String? tag,
+    int? status,
+    bool report = true,
+  }) {
+    if (report && level == 'ERROR') onError?.call(tag ?? 'app', status);
     final entry = {
       'ts': DateTime.now().toIso8601String(),
       'level': level,

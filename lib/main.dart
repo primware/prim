@@ -17,6 +17,7 @@ import 'shared/theme_switcher_controller.dart';
 import 'package:upgrader/upgrader.dart';
 import 'shared/custom_upgrade_alert.dart';
 import 'shared/startup_app.dart';
+import 'shared/monitoring.dart';
 import 'shared/startup_diagnostics.dart';
 import 'shared/local_cache_storage.dart';
 
@@ -25,15 +26,18 @@ final ValueNotifier<ThemeData> appThemeNotifier = ValueNotifier(AppThemes.lightT
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  Monitoring.start();
   final diagnostics = StartupDiagnostics()..start();
   final previousFlutterError = FlutterError.onError;
   FlutterError.onError = (details) {
+    Monitoring.report('Flutter', 'framework', error: details.exception, stack: details.stack);
     diagnostics.record('FLUTTER_ERROR: ${details.exceptionAsString()}\n${details.stack}');
     previousFlutterError?.call(details);
   };
   final dispatcher = WidgetsBinding.instance.platformDispatcher;
   final previousPlatformError = dispatcher.onError;
   dispatcher.onError = (error, stack) {
+    Monitoring.report('Dart', 'unhandled', error: error, stack: stack, critical: true);
     diagnostics.record('UNHANDLED_ERROR: $error\n$stack');
     return previousPlatformError?.call(error, stack) ?? false;
   };

@@ -154,14 +154,15 @@ Future<Map<String, dynamic>> postNewCloseCash({
     );
 
     if (response.statusCode != 201) {
-      CurrentLogMessage.add('Error al crear y completar el cierre de caja: ${response.body}', level: 'ERROR', tag: 'postInvoice');
+      CurrentLogMessage.add('Error al crear y completar el cierre de caja: ${response.body}', level: 'ERROR', tag: 'postNewCloseCash', status: response.statusCode);
 
       return {'success': false, 'message': 'Error al crear y completar el cierre de caja.'};
     }
 
     final Map<String, dynamic> jsonData = jsonDecode(utf8.decode(response.bodyBytes));
     final int? closeCashId = jsonData['id'] as int?;
-    if (closeCashId == null) {
+    if (closeCashId == null || closeCashId <= 0) {
+      CurrentLogMessage.add('Cierre sin ID', level: 'ERROR', tag: 'postNewCloseCash', status: response.statusCode);
       return {'success': false, 'message': 'El servidor creó el cierre sin devolver su identificador.'};
     }
 
@@ -201,7 +202,7 @@ Future<Map<String, dynamic>> refreshCloseCash({required int cdsCloseCashID}) asy
       // El status HTTP todavía permite informar una respuesta no JSON.
     }
 
-    final bool processFailed = responseData?['isError'] == true;
+    final bool processFailed = responseData == null || responseData['isError'] == true || responseData['success'] == false;
     if (response.statusCode != 200 || processFailed) {
       final message = _processErrorMessage(
         responseData,
@@ -209,12 +210,12 @@ Future<Map<String, dynamic>> refreshCloseCash({required int cdsCloseCashID}) asy
             ? 'El proceso no pudo calcular el cierre de caja.'
             : 'Error al ejecutar el proceso de cierre de caja (HTTP ${response.statusCode}).',
       );
-      CurrentLogMessage.add('Error al actualizar el cierre de caja: ${response.body}', level: 'ERROR', tag: 'refreshCloseCash');
+      CurrentLogMessage.add('Error al actualizar el cierre de caja: ${response.body}', level: 'ERROR', tag: 'refreshCloseCash', status: response.statusCode);
 
       return {'success': false, 'message': message};
     }
 
-    return {'success': true, 'message': responseData?['summary']};
+    return {'success': true, 'message': responseData['summary']};
   } catch (e) {
     CurrentLogMessage.add('Excepción general: $e', level: 'ERROR', tag: 'refreshCloseCash');
     return {'success': false, 'message': 'Excepción inesperada: $e'};
@@ -255,7 +256,7 @@ Future<Map<String, dynamic>> updateCloseCashStatus({required int cdsCloseCashID}
     );
 
     if (response.statusCode != 200) {
-      CurrentLogMessage.add('Error al cerrar el cierre de caja: ${response.body}', level: 'ERROR', tag: 'updateCloseCashStatus');
+      CurrentLogMessage.add('Error al cerrar el cierre de caja: ${response.body}', level: 'ERROR', tag: 'updateCloseCashStatus', status: response.statusCode);
 
       return {'success': false, 'message': 'Error al cerrar el cierre de caja.'};
     }
@@ -280,14 +281,14 @@ Future<Map<String, dynamic>> updateCloseCashDateTrx({required int cdsCloseCashID
     );
 
     if (response.statusCode != 200) {
-      CurrentLogMessage.add('Error al cerrar el cierre de caja: ${response.body}', level: 'ERROR', tag: 'updateCloseCashStatus');
+      CurrentLogMessage.add('Error al cerrar el cierre de caja: ${response.body}', level: 'ERROR', tag: 'updateCloseCashDateTrx', status: response.statusCode);
 
       return {'success': false, 'message': 'Error al cerrar el cierre de caja.'};
     }
 
     return {'success': true};
   } catch (e) {
-    CurrentLogMessage.add('Excepción general: $e', level: 'ERROR', tag: 'updateCloseCashStatus');
+    CurrentLogMessage.add('Excepción general: $e', level: 'ERROR', tag: 'updateCloseCashDateTrx');
     return {'success': false, 'message': 'Excepción inesperada: $e'};
   }
 }

@@ -1,7 +1,7 @@
 name: primware
 description: "Sales app fully integrated with iDempiere ERP."
 publish_to: "none"
-version: 1.0.40+80
+version: 1.0.42+82
 
 environment:
   sdk: ">=3.9.0 <4.0.0"
@@ -24,6 +24,7 @@ dependencies:
   printing: ^5.14.3
   url_launcher: ^6.3.1
   http: ^1.4.0
+  stack_trace: ^1.12.1
   searchfield: ^2.0.0
   flutter_localization: ^0.4.1
   qr_flutter: ^4.1.0
