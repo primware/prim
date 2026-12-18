@@ -28,15 +28,16 @@ class SaleTrace {
   final _actions = <Map<String, dynamic>>[];
   Map<String, dynamic>? _body;
   String? _method;
+  String? _displayedSequence;
 
   List<Map<String, dynamic>> get actions => List.unmodifiable(_actions);
   Map<String, dynamic>? get body => _body;
   String? get method => _method;
+  String? get displayedSequence => _displayedSequence;
 
   void reset({bool resumed = false}) {
     _actions.clear();
-    _body = null;
-    _method = null;
+    beginAttempt();
     add(resumed ? SaleAction.resumed : SaleAction.opened);
   }
 
@@ -68,7 +69,11 @@ class SaleTrace {
     if (_actions.length > 20) _actions.removeAt(0);
   }
 
-  void beginAttempt() {
+  void beginAttempt({String? displayedSequence}) {
+    _displayedSequence =
+        displayedSequence == null || displayedSequence.trim().isEmpty
+        ? null
+        : displayedSequence;
     _body = null;
     _method = null;
   }

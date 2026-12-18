@@ -111,6 +111,7 @@ void main() {
     var sent = 0;
     final result = http.runWithClient(
       () => postInvoice(
+        displayedSequence: '00011495',
         cBPartnerID: 1,
         invoiceLines: const [],
         discounts: const [],
@@ -128,6 +129,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 121));
     expect(events.single['tags']['reason'], 'pending_response');
+    expect(events.single['tags']['expected_document_no'], '00011495');
     response.complete(http.Response('{"id":42}', 201));
     await tester.pump();
     final completed = await result;
@@ -159,6 +161,7 @@ void main() {
       );
       final result = await http.runWithClient(
         () => postInvoice(
+          displayedSequence: '00011496',
           cBPartnerID: 1,
           invoiceLines: const [],
           discounts: const [],
@@ -181,6 +184,7 @@ void main() {
       } else {
         final event = events.single;
         expect(event['tags']['reason'], reason);
+        expect(event['tags']['expected_document_no'], '00011496');
         expect(event['tags']['attempt'], result['attempt']);
         expect(event['level'], critical ? 'fatal' : 'error');
         expect(jsonEncode(event), isNot(contains('secret')));

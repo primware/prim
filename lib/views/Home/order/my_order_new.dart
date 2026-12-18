@@ -2235,6 +2235,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
   }
 
   Future<void> _createInvoice({
+    required String? displayedSequence,
     required List<Map<String, dynamic>> product,
     required int bPartner,
   }) async {
@@ -2243,7 +2244,11 @@ class _OrderNewPageState extends State<OrderNewPage> {
     _sale.add(SaleAction.process);
     setState(() => isSending = true);
     try {
-      await _createInvoiceOnce(product: product, bPartner: bPartner);
+      await _createInvoiceOnce(
+        displayedSequence: displayedSequence,
+        product: product,
+        bPartner: bPartner,
+      );
     } finally {
       if (mounted) {
         setState(() => isSending = false);
@@ -2254,6 +2259,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
   }
 
   Future<void> _createInvoiceOnce({
+    required String? displayedSequence,
     required List<Map<String, dynamic>> product,
     required int bPartner,
   }) async {
@@ -2418,6 +2424,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
     final action = selectedDocActionCode ?? 'DR';
     final result = await postInvoice(
       trace: _sale,
+      displayedSequence: displayedSequence,
       cBPartnerID: bPartner,
       salesRepID: selectedSalesRepID!,
       invoiceLines: invoiceLine,
@@ -2612,6 +2619,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
 
   @override
   Widget build(BuildContext context) {
+    final displayedSequence = docNoSequenceNumber;
     final bool isMobile = MediaQuery.of(context).size.width < 700
         ? true
         : false;
@@ -2649,10 +2657,10 @@ class _OrderNewPageState extends State<OrderNewPage> {
               ),
               Text(
                 widget.orderName != null
-                    ? '${widget.orderName!}: ${docNoSequenceNumber ?? ""}'
+                    ? '${widget.orderName!}: ${displayedSequence ?? ""}'
                     : widget.isRefund
-                    ? '${AppLocale.creditNote.getString(context)}${docNoSequenceNumber != null ? ": $docNoSequenceNumber" : ""}'
-                    : '${AppLocale.newOrder.getString(context)}${docNoSequenceNumber != null ? ": $docNoSequenceNumber" : ""}',
+                    ? '${AppLocale.creditNote.getString(context)}${displayedSequence != null ? ": $displayedSequence" : ""}'
+                    : '${AppLocale.newOrder.getString(context)}${displayedSequence != null ? ": $displayedSequence" : ""}',
                 style: TextStyle(
                   fontSize: isMobile ? 16 : 20,
                   fontWeight: FontWeight.bold,
@@ -4418,6 +4426,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
                                 enable: _isInvoiceValid,
                                 onPressed: () => _isInvoiceValid
                                     ? _createInvoice(
+                                        displayedSequence: displayedSequence,
                                         product: invoiceLines,
                                         bPartner: selectedBPartnerID ?? 0,
                                       )
