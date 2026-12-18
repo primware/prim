@@ -222,9 +222,10 @@ Future<Map<String, dynamic>> postInvoice({
   int? priceListID,
   int? sourceOrderId,
   SaleTrace? trace,
+  String? displayedSequence,
 }) async {
   final sale = trace ?? SaleTrace();
-  sale.beginAttempt();
+  sale.beginAttempt(displayedSequence: displayedSequence);
   final attempt = Monitoring.newId().substring(0, 12);
   final timer = Stopwatch()..start();
   int? status;

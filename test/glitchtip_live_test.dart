@@ -39,6 +39,7 @@ void main() {
       ..add(SaleAction.added, product: 101, quantity: 2)
       ..add(SaleAction.payment, tender: 12)
       ..add(SaleAction.process)
+      ..beginAttempt(displayedSequence: '00011495')
       ..capture({
         'order-line': [
           {
@@ -58,7 +59,7 @@ void main() {
       }, update: false);
     Monitoring.report(
       'PrimPOS_smoke',
-      'venta_sintetica',
+      'secuencia_sintetica',
       sale: sale,
       status: 400,
     );

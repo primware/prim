@@ -10,6 +10,16 @@ import 'package:primware/shared/sale_trace.dart';
 import 'package:primware/views/Home/order/order_funtions.dart';
 
 void main() {
+  test('la secuencia visible pertenece solo al intento actual', () {
+    final sale = SaleTrace()..beginAttempt(displayedSequence: '00011495');
+    expect(sale.displayedSequence, '00011495');
+    sale.beginAttempt(displayedSequence: '');
+    expect(sale.displayedSequence, isNull);
+    sale.beginAttempt(displayedSequence: '00011496');
+    expect(sale.displayedSequence, '00011496');
+    sale.reset();
+    expect(sale.displayedSequence, isNull);
+  });
   test(
     'solo conserva las últimas 20 acciones, sin guardar teclas ni mezclar ventas',
     () {

@@ -88,6 +88,8 @@ class Monitoring {
           'doc_status': documentStatus,
         if (refund != null) 'refund': '$refund',
         if (attempt != null) 'attempt': attempt,
+        if (sale?.displayedSequence case final String sequence)
+          'expected_document_no': sequence,
         if (signedIn) ...{
           if (Token.client != null) 'AD_Client_ID': '${Token.client}',
           if (Token.organitation != null) 'AD_Org_ID': '${Token.organitation}',
