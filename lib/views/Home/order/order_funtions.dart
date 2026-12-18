@@ -11,6 +11,7 @@ import '../../../API/token.api.dart';
 import '../../Auth/auth_funtions.dart';
 import 'history_search_criteria.dart';
 import '../../../shared/monitoring.dart';
+import '../../../shared/sale_trace.dart';
 import 'order_history_repository.dart';
 import '../product/product_repository.dart';
 import '../bpartner/bpartner_repository.dart';
@@ -220,7 +221,10 @@ Future<Map<String, dynamic>> postInvoice({
   int? orderId,
   int? priceListID,
   int? sourceOrderId,
+  SaleTrace? trace,
 }) async {
+  final sale = trace ?? SaleTrace();
+  sale.beginAttempt();
   final attempt = Monitoring.newId().substring(0, 12);
   final timer = Stopwatch()..start();
   int? status;
@@ -230,8 +234,9 @@ Future<Map<String, dynamic>> postInvoice({
 
   Map<String, dynamic> failure(String reason, String message, {Object? error, StackTrace? stack, int? recordId}) {
     final critical = submitted && (status == null || status >= 500 || status == 408 || status < 300);
+    sale.add(SaleAction.failed);
     Monitoring.report(
-      'postInvoice', reason, attempt: attempt, status: status, action: docAction,
+      'postInvoice', reason, sale: sale, attempt: attempt, status: status, action: docAction,
       method: orderId == null ? 'POST' : 'PUT', elapsedMs: timer.elapsedMilliseconds,
       error: error, stack: stack, recordId: recordId ?? orderId, critical: critical,
       lines: invoiceLines.length, refund: isRefund,
@@ -321,11 +326,12 @@ Future<Map<String, dynamic>> postInvoice({
       "doc-action": docAction,
     };
 
+    sale.capture(orderData, update: orderId != null);
     Response orderResponse;
     submitted = true;
     slowRequest = Timer(const Duration(seconds: 120), () {
       Monitoring.report(
-        'postInvoice', 'pending_response', attempt: attempt, action: docAction,
+        'postInvoice', 'pending_response', sale: sale, attempt: attempt, action: docAction,
         elapsedMs: timer.elapsedMilliseconds, critical: true, refund: isRefund,
       );
     });
@@ -363,6 +369,7 @@ Future<Map<String, dynamic>> postInvoice({
       return failure('erp_rejected', uncertain, recordId: id);
     }
     if (id == null || id <= 0) return failure('missing_order_id', uncertain);
+    sale.add(SaleAction.received);
     return {'success': true, 'Record_ID': id, 'attempt': attempt};
   } catch (e, stack) {
     return failure(

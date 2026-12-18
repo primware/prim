@@ -10,6 +10,7 @@ import '../API/endpoint.dart';
 import '../API/pos.api.dart';
 import '../API/token.api.dart';
 import '../API/user.api.dart';
+import 'sale_trace.dart';
 
 class Monitoring {
   static http.Client? _client;
@@ -30,6 +31,9 @@ class Monitoring {
             ? 'http'
             : 'unexpected_response',
         status: status,
+        warning:
+            (operation == 'preAuth' || operation == 'usuarioAuth') &&
+            (status == 401 || status == 403),
         critical:
             operation == 'postInvoicePaymentBatch' &&
             status != null &&
@@ -56,19 +60,26 @@ class Monitoring {
     String? method,
     int? elapsedMs,
     bool critical = false,
+    bool warning = false,
     String? documentStatus,
     int? lines,
     bool? refund,
+    SaleTrace? sale,
   }) {
     final client = _client;
     if (client == null || _pending >= 8) return;
     try {
       final signedIn = Token.auth?.isNotEmpty == true;
+      method ??= sale?.method;
       final tags = <String, String>{
         'operation': operation,
         'reason': reason,
         'os': kIsWeb ? 'web' : defaultTargetPlatform.name,
-        'severity': critical ? 'critical' : 'error',
+        'severity': critical
+            ? 'critical'
+            : warning
+            ? 'warning'
+            : 'error',
         if (status != null) 'http.status_code': '$status',
         if (method != null) 'http.method': method,
         if (action != null) 'doc_action': action,
@@ -118,7 +129,11 @@ class Monitoring {
       final event = {
         'event_id': id,
         'platform': 'dart',
-        'level': critical ? 'fatal' : 'error',
+        'level': critical
+            ? 'fatal'
+            : warning
+            ? 'warning'
+            : 'error',
         'message': title,
         'tags': tags,
         'fingerprint': [
@@ -132,7 +147,15 @@ class Monitoring {
             'id': '${UserData.id}',
             if (UserData.name != null) 'username': UserData.name,
           },
+        if (sale != null && sale.actions.isNotEmpty)
+          'breadcrumbs': sale.actions,
         'extra': {
+          if (sale?.body != null)
+            'order_request': {
+              'method': sale!.method,
+              'path': '/api/v1/windows/sales-order',
+              'body': sale.body,
+            },
           if (recordId != null) 'record_id': recordId,
           if (elapsedMs != null) 'duration_ms': elapsedMs,
           if (lines != null) 'lines': lines,

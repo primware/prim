@@ -64,6 +64,27 @@ void main() {
     },
   );
 
+  test(
+    'los rechazos de acceso son advertencias y los fallos del servidor son errores',
+    () async {
+      for (final status in [401, 403, 500]) {
+        CurrentLogMessage.add(
+          'fallo',
+          level: 'ERROR',
+          tag: 'preAuth',
+          status: status,
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(events.map((event) => event['level']), [
+        'warning',
+        'warning',
+        'error',
+      ]);
+      expect(events.first['tags']['severity'], 'warning');
+    },
+  );
+
   test('una falla del monitor no interrumpe la aplicación', () async {
     Monitoring.start(
       client: MockClient(
