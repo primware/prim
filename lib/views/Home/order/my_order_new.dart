@@ -9,6 +9,7 @@ import 'package:primware/shared/custom_dropdown.dart';
 import 'package:primware/shared/logo_pill.dart';
 import '../../../API/pos.api.dart';
 import '../../../shared/monitoring.dart';
+import '../../../shared/sale_trace.dart';
 import '../../../shared/button.widget.dart';
 import '../../../shared/category_filter_sheet.dart';
 import '../../../shared/custom_app_menu.dart';
@@ -56,6 +57,7 @@ class OrderNewPage extends StatefulWidget {
 }
 
 class _OrderNewPageState extends State<OrderNewPage> {
+  final _sale = SaleTrace()..reset();
   late final Future<void> Function() _activeOrderSaver;
   String? _resumedTicketId;
   DateTime? _resumedTicketCreatedAt;
@@ -257,6 +259,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
   }
 
   void _resetForNewOrder() {
+    _sale.reset();
     setState(() {
       clearInvoiceFields();
       invoiceLines.clear();
@@ -296,6 +299,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
       await Future.delayed(const Duration(milliseconds: 50));
     }
     if (!mounted) return;
+    _sale.reset(resumed: true);
     final data = ticket.data;
     final rawLines = data['invoiceLines'];
     final rawPayments = data['payments'];
@@ -911,6 +915,9 @@ class _OrderNewPageState extends State<OrderNewPage> {
     if (!mounted) return false;
 
     setState(() {
+      if (paymentControllers.keys.any((id) => _controllerAmount(id) > 0)) {
+        _sale.add(SaleAction.clearedPayments);
+      }
       for (final controller in paymentControllers.values) {
         controller.text = '0.00';
       }
@@ -964,6 +971,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
     if (!mounted) return;
 
     setState(() {
+      _sale.add(SaleAction.discount, tender: methodId);
       paymentControllers[methodId]?.text = discount.toStringAsFixed(2);
 
       // R siempre conserva su 25%; si G ya tenía un valor, se limita al saldo disponible.
@@ -1011,6 +1019,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
   }
 
   void _clearRetireDiscount(int methodId) {
+    _sale.add(SaleAction.discount, tender: methodId);
     setState(() {
       paymentControllers[methodId]?.text = '0.00';
       _lockedPayments.remove(methodId);
@@ -1437,8 +1446,12 @@ class _OrderNewPageState extends State<OrderNewPage> {
           }
           final quantity = selection.quantities[productID] ?? 0;
           if (quantity <= 0 || existingProductIDs.contains(productID)) {
+            _sale.add(SaleAction.removed, product: productID);
             invoiceLines.removeAt(index);
           } else {
+            if (line['quantity'] != quantity) {
+              _sale.add(SaleAction.edited, product: productID, quantity: quantity);
+            }
             line['quantity'] = quantity;
             existingProductIDs.add(productID);
           }
@@ -1476,6 +1489,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
             'priceSyncState': item['fromCache'] == true ? 'pending' : 'valid',
           };
           invoiceLines.add(line);
+          _sale.add(SaleAction.added, product: productID, quantity: quantity);
           existingProductIDs.add(productID);
           addedLines.add(line);
         }
@@ -1665,6 +1679,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
               (product['fromCache'] == true ? 'pending' : 'valid'),
         };
         invoiceLines.insert(index ?? invoiceLines.length, addedLine);
+        _sale.add(index == null ? SaleAction.added : SaleAction.edited, product: product['id'], quantity: qty);
       });
 
       _startPriceValidation(addedLine);
@@ -2191,6 +2206,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
     }
 
     setState(() {
+      _sale.add(SaleAction.removed, product: invoiceLines[index]['id']);
       invoiceLines.removeAt(index);
       _recalculateSummary();
       _validateForm();
@@ -2224,6 +2240,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
   }) async {
     if (isSending || !mounted) return;
 
+    _sale.add(SaleAction.process);
     setState(() => isSending = true);
     try {
       await _createInvoiceOnce(product: product, bPartner: bPartner);
@@ -2297,6 +2314,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
     );
 
     if (!mounted || confirm != true) return;
+    _sale.add(SaleAction.confirmed);
 
     if (widget.isRefund && widget.sourceOrderId != null) {
       try {
@@ -2399,6 +2417,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
 
     final action = selectedDocActionCode ?? 'DR';
     final result = await postInvoice(
+      trace: _sale,
       cBPartnerID: bPartner,
       salesRepID: selectedSalesRepID!,
       invoiceLines: invoiceLine,
@@ -2455,6 +2474,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
         if (!mounted) return;
       }
 
+      _sale.add(SaleAction.readback);
       final Map<String, dynamic>? order = await fetchOrderById(
         orderId: int.parse(result['Record_ID'].toString()),
         context: context,
@@ -2466,6 +2486,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
       if (unconfirmed) {
         Monitoring.report(
           'postInvoice', order == null ? 'readback_failed' : 'completion_unconfirmed',
+          sale: _sale,
           attempt: result['attempt'], action: action, recordId: result['Record_ID'],
           documentStatus: status, critical: action == 'CO', refund: widget.isRefund,
         );
@@ -2535,6 +2556,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
         return;
       }
 
+      _sale.reset();
       clearInvoiceFields();
       _loadSequence();
       _initialPartner();
@@ -2667,6 +2689,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
                         labelText: AppLocale.seller.getString(context),
                         onChanged: (value) {
                           setState(() {
+                            _sale.add(SaleAction.seller);
                             selectedSalesRepID = value;
                           });
                         },
@@ -2816,6 +2839,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
                                         setState(() {
                                           clienteController.text =
                                               result['bpartner']['Name'];
+                                          _sale.add(SaleAction.customer);
                                           selectedBPartnerID =
                                               result['bpartner']['id'];
                                           bpartnerPriceListID =
@@ -2953,6 +2977,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
                                       setState(() {
                                         bpartnerPriceListID =
                                             nextBPartnerPriceListID;
+                                        _sale.add(SaleAction.customer);
                                         selectedBPartnerID = item['id'];
                                         hasLocationBPartner =
                                             item['C_BPartner_Location_ID'] !=
@@ -3075,6 +3100,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
                                         }
                                       }
                                       setState(() {
+                                        _sale.add(SaleAction.removedCustomer);
                                         selectedBPartnerID = null;
                                         bpartnerPriceListID = null;
                                         clienteController.clear();
@@ -3451,6 +3477,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
                                                       : 'valid',
                                                 };
                                                 invoiceLines.add(addedLine);
+                                                _sale.add(SaleAction.added, product: item['id'], quantity: 1);
                                               });
                                               _startPriceValidation(addedLine);
                                               _recalculateSummary();
@@ -3833,6 +3860,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
                                                         method['id'],
                                                       ),
                                                   onChanged: (value) {
+                                                    _sale.add(_isDiscountMethod(method) ? SaleAction.discount : SaleAction.payment, tender: method['id']);
                                                     if (method['isGlobalDiscount'] ==
                                                         true) {
                                                       _clampGlobalDiscount(
@@ -3900,6 +3928,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
                                                             netTotalAmount,
                                                           ),
                                                     );
+                                                    _sale.add(SaleAction.payment, tender: method['id']);
                                                     paymentControllers[method['id']]
                                                         ?.text = remaining
                                                         .toStringAsFixed(2);
@@ -3961,6 +3990,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
                                                         tooltip:
                                                             'Mostrar código QR',
                                                         onPressed: () {
+                                                          _sale.add(SaleAction.yappy, tender: method['id']);
                                                           _showYappyQRDialog(
                                                             subTotal: double.parse(
                                                               paymentControllers[method['id']]
@@ -4067,6 +4097,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
                                                           );
                                                       if (paid) {
                                                         if (mounted) {
+                                                          _sale.add(SaleAction.voidPayment, tender: method['id']);
                                                           paymentControllers[method['id']]
                                                                   ?.text =
                                                               '0.0';
@@ -4318,6 +4349,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
                           showSearchBox: false,
                           onChanged: (value) {
                             setState(() {
+                              _sale.add(SaleAction.document);
                               selectedDocActionCode = value;
                             });
                           },
