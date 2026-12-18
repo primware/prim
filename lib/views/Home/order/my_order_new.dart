@@ -8,6 +8,7 @@ import 'package:primware/shared/custom_container.dart';
 import 'package:primware/shared/custom_dropdown.dart';
 import 'package:primware/shared/logo_pill.dart';
 import '../../../API/pos.api.dart';
+import '../../../shared/monitoring.dart';
 import '../../../shared/button.widget.dart';
 import '../../../shared/category_filter_sheet.dart';
 import '../../../shared/custom_app_menu.dart';
@@ -615,8 +616,9 @@ class _OrderNewPageState extends State<OrderNewPage> {
           (item) => item['id'] == selectedBPartnerID,
           orElse: () => const <String, dynamic>{},
         );
-        if (selected.isNotEmpty)
+        if (selected.isNotEmpty) {
           hasLocationBPartner = selected['hasLocation'] == true;
+        }
       }
     });
   }
@@ -2395,6 +2397,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
 
     final discountData = _buildDiscountLines();
 
+    final action = selectedDocActionCode ?? 'DR';
     final result = await postInvoice(
       cBPartnerID: bPartner,
       salesRepID: selectedSalesRepID!,
@@ -2402,7 +2405,7 @@ class _OrderNewPageState extends State<OrderNewPage> {
       discounts: discountData,
       payments: paymentData,
       context: context,
-      docAction: selectedDocActionCode ?? 'DR',
+      docAction: action,
       isRefund: widget.isRefund,
       doctypeID: widget.doctypeID,
       priceListID: bpartnerPriceListID,
@@ -2458,7 +2461,15 @@ class _OrderNewPageState extends State<OrderNewPage> {
       );
 
       if (!mounted) return;
-      if (order != null) {
+      final status = order?['DocStatus']?.toString();
+      final unconfirmed = isOrderUnconfirmed(action, order);
+      if (unconfirmed) {
+        Monitoring.report(
+          'postInvoice', order == null ? 'readback_failed' : 'completion_unconfirmed',
+          attempt: result['attempt'], action: action, recordId: result['Record_ID'],
+          documentStatus: status, critical: action == 'CO', refund: widget.isRefund,
+        );
+      } else if (order != null) {
         if (POS.isPOS == true) {
           final confirmPrintTicket = await _printTicketConfirmation(context);
           if (!mounted) return;
@@ -2511,10 +2522,12 @@ class _OrderNewPageState extends State<OrderNewPage> {
       }
       ToastMessage.show(
         context: context,
-        message: widget.isRefund
+        message: unconfirmed
+            ? "${AppLocale.orderUnconfirmed.getString(context)} [${result['attempt']}]"
+            : widget.isRefund
             ? AppLocale.creditNote.getString(context)
             : AppLocale.newOrder.getString(context),
-        type: ToastType.success,
+        type: unconfirmed ? ToastType.failure : ToastType.success,
       );
 
       if (widget.isRefund && widget.sourceOrderId != null) {

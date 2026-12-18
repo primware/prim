@@ -10,6 +10,7 @@ import 'dart:convert';
 import '../../../API/token.api.dart';
 import '../../Auth/auth_funtions.dart';
 import 'history_search_criteria.dart';
+import '../../../shared/monitoring.dart';
 import 'order_history_repository.dart';
 import '../product/product_repository.dart';
 import '../bpartner/bpartner_repository.dart';
@@ -220,6 +221,26 @@ Future<Map<String, dynamic>> postInvoice({
   int? priceListID,
   int? sourceOrderId,
 }) async {
+  final attempt = Monitoring.newId().substring(0, 12);
+  final timer = Stopwatch()..start();
+  int? status;
+  var submitted = false;
+  Timer? slowRequest;
+  const uncertain = 'No se pudo confirmar la orden. Verifique el historial antes de repetir la operación.';
+
+  Map<String, dynamic> failure(String reason, String message, {Object? error, StackTrace? stack, int? recordId}) {
+    final critical = submitted && (status == null || status >= 500 || status == 408 || status < 300);
+    Monitoring.report(
+      'postInvoice', reason, attempt: attempt, status: status, action: docAction,
+      method: orderId == null ? 'POST' : 'PUT', elapsedMs: timer.elapsedMilliseconds,
+      error: error, stack: stack, recordId: recordId ?? orderId, critical: critical,
+      lines: invoiceLines.length, refund: isRefund,
+    );
+    final detail = '$message [$attempt]';
+    CurrentLogMessage.add(detail, level: 'ERROR', tag: 'postInvoice', report: false);
+    return {'success': false, 'message': detail, 'attempt': attempt};
+  }
+
   try {
     if (discounts.isNotEmpty &&
         (POS.discountChargeID == null ||
@@ -227,8 +248,7 @@ Future<Map<String, dynamic>> postInvoice({
             POS.discountTaxRate == null)) {
       const message =
           'No se puede procesar la orden: el POS no tiene configurado el charge o impuesto de descuento.';
-      CurrentLogMessage.add(message, level: 'ERROR', tag: 'postInvoice');
-      return {'success': false, 'message': message};
+      return failure('discount_configuration', message);
     }
 
     await usuarioAuth(context: context);
@@ -302,6 +322,13 @@ Future<Map<String, dynamic>> postInvoice({
     };
 
     Response orderResponse;
+    submitted = true;
+    slowRequest = Timer(const Duration(seconds: 120), () {
+      Monitoring.report(
+        'postInvoice', 'pending_response', attempt: attempt, action: docAction,
+        elapsedMs: timer.elapsedMilliseconds, critical: true, refund: isRefund,
+      );
+    });
 
     // Valida si es una actualización (PUT) o creación (POST)
     if (orderId != null) {
@@ -325,30 +352,33 @@ Future<Map<String, dynamic>> postInvoice({
     }
 
     // iDempiere devuelve 201 al crear (POST) y 200 al actualizar (PUT)
-    if (orderResponse.statusCode != 201 && orderResponse.statusCode != 200) {
-      CurrentLogMessage.add(
-        'Error al procesar la orden: ${orderResponse.body}',
-        level: 'ERROR',
-        tag: 'postInvoice',
-      );
-
-      return {
-        'success': false,
-        'message': 'Error al guardar o actualizar la orden.',
-      };
+    status = orderResponse.statusCode;
+    if (status != 201 && status != 200) {
+      return failure('http', status >= 500 || status == 408 ? uncertain : 'Error al guardar o actualizar la orden.');
     }
-
-    Map<String, dynamic> jsonData = jsonDecode(orderResponse.body);
-
-    return {'success': true, 'Record_ID': jsonData['id']};
-  } catch (e) {
-    CurrentLogMessage.add(
-      'Excepción general en postInvoice: $e',
-      level: 'ERROR',
-      tag: 'postInvoice',
+    final data = jsonDecode(utf8.decode(orderResponse.bodyBytes));
+    if (data is! Map<String, dynamic>) return failure('invalid_response', uncertain);
+    final id = int.tryParse(data['id'].toString());
+    if (data['success'] == false || data['isError'] == true || data['error'] == true) {
+      return failure('erp_rejected', uncertain, recordId: id);
+    }
+    if (id == null || id <= 0) return failure('missing_order_id', uncertain);
+    return {'success': true, 'Record_ID': id, 'attempt': attempt};
+  } catch (e, stack) {
+    return failure(
+      e is TimeoutException ? 'timeout' : e is FormatException ? 'invalid_response' : 'exception',
+      submitted ? uncertain : 'Error al preparar la orden.',
+      error: e, stack: stack,
     );
-    return {'success': false, 'message': 'Excepción inesperada: $e'};
+  } finally {
+    slowRequest?.cancel();
   }
+}
+
+bool isOrderUnconfirmed(String action, Map<String, dynamic>? order) {
+  if (order == null) return true;
+  final status = order['DocStatus'];
+  return action == 'CO' && status != 'CO' && status != 'CL';
 }
 
 Future<Map<String, dynamic>?> fetchOrderById({
@@ -889,6 +919,9 @@ Future<Map<String, dynamic>> docComplete({required int cOrderID}) async {
     );
     if (response.statusCode == 200) {
       final jsonResponse = json.decode(utf8.decode(response.bodyBytes));
+      if (jsonResponse['isError'] == true) {
+        Monitoring.report('docComplete', 'erp_rejected', status: response.statusCode, recordId: cOrderID);
+      }
       return {
         "success": true,
         "isError": jsonResponse["isError"],
@@ -921,6 +954,9 @@ Future<Map<String, dynamic>> syncFEProcess({required int cInvoiceID}) async {
     );
     if (response.statusCode == 200) {
       final jsonResponse = json.decode(utf8.decode(response.bodyBytes));
+      if (jsonResponse['isError'] == true) {
+        Monitoring.report('syncFE', 'erp_rejected', status: response.statusCode, recordId: cInvoiceID);
+      }
       return {
         "success": true,
         "isError": jsonResponse["isError"],
@@ -1119,6 +1155,7 @@ Future<Map<String, dynamic>> showYappyQR({
     if (deviceResponse.statusCode != 200) {
       CurrentLogMessage.add(
         'Error al abrir la caja de yappi: ${deviceResponse.body}',
+        status: deviceResponse.statusCode,
         level: 'ERROR',
         tag: 'showYappyQR',
       );
@@ -1142,6 +1179,7 @@ Future<Map<String, dynamic>> showYappyQR({
     if (qrResponse.statusCode != 200) {
       CurrentLogMessage.add(
         'Error al generar el QR de yappy: ${qrResponse.body}',
+        status: qrResponse.statusCode,
         level: 'ERROR',
         tag: 'showYappyQR',
       );

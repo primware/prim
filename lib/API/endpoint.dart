@@ -7,6 +7,8 @@ class Base {
 }
 
 class EndPoints {
+  static const glitchTip = 'https://posmonitor.primware.net/api/1/envelope/';
+  static const glitchTipKey = 'f413652e518149948c1f3cd1daeef52c';
   static String get fePACConfig => '${Base.baseURL}/api/v1/models/FE_PAC_Config';
   static String get fePAC => '${Base.baseURL}/api/v1/models/FE_PAC';
   static String get postUserAuth => '${Base.baseURL}/api/v1/auth/tokens';

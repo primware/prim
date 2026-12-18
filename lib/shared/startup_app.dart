@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../localization/app_locale.dart';
 import '../theme/theme_material.dart';
 import 'startup_diagnostics.dart';
+import 'monitoring.dart';
 
 /// Shows a first frame before plugins and local storage are initialized.
 class StartupApp extends StatefulWidget {
@@ -36,6 +37,7 @@ class _StartupAppState extends State<StartupApp> {
         widget.diagnostics.record('APP_FRAME');
       });
     } catch (error, stack) {
+      Monitoring.report('startup', widget.diagnostics.stage, error: error, stack: stack, critical: true);
       widget.diagnostics.record(
         'STARTUP_FAILED (${widget.diagnostics.stage}): $error\n$stack',
       );

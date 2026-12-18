@@ -310,6 +310,7 @@ class AppLocale {
   static const String cancelYappyTransaction = 'cancelYappyTransaction';
   static const String noTax = 'noTax';
   static const String fillWithRemaining = 'fillWithRemaining';
+  static const String orderUnconfirmed = 'orderUnconfirmed';
   static const String errorCompleteOrder = 'errorCompleteOrder';
   static const String printTicket = 'printTicket';
   static const String duplicate = 'duplicate';
@@ -974,6 +975,7 @@ class AppLocale {
     confirmCompleteCreditNote: 'Are you sure you want to {action} the credit note?',
     noTax: 'No tax',
     fillWithRemaining: 'Fill with the remaining amount',
+    orderUnconfirmed: 'Order ID received. Check its status in history before trying again.',
     errorCompleteOrder: 'Error completing order',
     printTicket: 'Print',
     confirmPrintTicket: 'Confirm LoPrint',
@@ -1477,6 +1479,7 @@ class AppLocale {
     confirmCompleteCreditNote: '¿Está seguro de que desea {action} la nota de crédito?',
     noTax: 'Sin impuesto',
     fillWithRemaining: 'Llenar con el monto restante',
+    orderUnconfirmed: 'Se recibió un ID de orden. Verifique su estado en el historial antes de repetir la operación.',
     errorCompleteOrder: 'Error al completar la orden',
     printTicket: 'Imprimir',
     confirmPrintTicket: 'Confirmar imprimir',

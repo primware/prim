@@ -87,7 +87,7 @@ Future<Map<String, dynamic>?> preAuth(String usuario, String clave, BuildContext
 
       return responseData;
     } else {
-      CurrentLogMessage.add('preAuth Error: ${response.statusCode}, ${response.body}', level: 'ERROR', tag: 'preAuth');
+      CurrentLogMessage.add('preAuth Error: ${response.statusCode}, ${response.body}', level: 'ERROR', status: response.statusCode, tag: 'preAuth');
     }
   } catch (e) {
     // print(e);
@@ -111,7 +111,7 @@ Future<List<Map<String, dynamic>>?> getRoles(int clientId, BuildContext context)
       List<Map<String, dynamic>> roles = (responseData['roles'] as List).map((role) => {'id': role['id'], 'name': role['name']}).toList();
       return roles;
     } else {
-      CurrentLogMessage.add('getRoles Error: ${response.statusCode}, ${response.body}', level: 'ERROR', tag: 'getRoles');
+      CurrentLogMessage.add('getRoles Error: ${response.statusCode}, ${response.body}', level: 'ERROR', status: response.statusCode, tag: 'getRoles');
     }
   } catch (e) {
     if (e is ClientException) {
@@ -135,7 +135,7 @@ Future<List<Map<String, dynamic>>?> getOrganizations(int clientId, int roleId, B
           .toList();
       return organizations;
     } else {
-      CurrentLogMessage.add('getOrganizations Error: ${response.statusCode}, ${response.body}', level: 'ERROR', tag: 'getOrganizations');
+      CurrentLogMessage.add('getOrganizations Error: ${response.statusCode}, ${response.body}', level: 'ERROR', status: response.statusCode, tag: 'getOrganizations');
     }
   } catch (e) {
     if (e is ClientException) {
@@ -158,7 +158,7 @@ Future<bool> getWarehouse({required int clientId, required int roleId, required 
 
       return true;
     } else {
-      CurrentLogMessage.add('Error en getWarehouse: ${response.statusCode}, ${response.body}', level: 'ERROR', tag: 'getWarehouse');
+      CurrentLogMessage.add('Error en getWarehouse: ${response.statusCode}, ${response.body}', level: 'ERROR', status: response.statusCode, tag: 'getWarehouse');
     }
   } catch (e) {
     CurrentLogMessage.add('Excepción en getWarehouse: $e', level: 'ERROR', tag: 'getWarehouse');
@@ -213,7 +213,7 @@ Future<bool> usuarioAuth({required BuildContext context, bool forceNewToken = fa
       return success;
     } else {
       await _clearLastTokenGeneratedAt();
-      CurrentLogMessage.add('usuarioAuth Error: ${response.statusCode}, ${response.body}', level: 'ERROR', tag: 'usuarioAuth');
+      CurrentLogMessage.add('usuarioAuth Error: ${response.statusCode}, ${response.body}', level: 'ERROR', status: response.statusCode, tag: 'usuarioAuth');
     }
   } catch (e) {
     await _clearLastTokenGeneratedAt();
@@ -521,7 +521,7 @@ Future<void> _getYappyKeys() async {
       Yappy.apiKey = record['CDS_API_Key'];
       Yappy.secretKey = record['CDS_Secret_Key'];
     } else {
-      CurrentLogMessage.add('Error en _getYappyKeys: ${response.statusCode}, ${response.body}', level: 'ERROR', tag: '_getYappyKeys');
+      CurrentLogMessage.add('Error en _getYappyKeys: ${response.statusCode}, ${response.body}', level: 'ERROR', status: response.statusCode, tag: '_getYappyKeys');
     }
   } catch (e) {
     CurrentLogMessage.add('Error en _getYappyKeys: $e', level: 'ERROR', tag: '_getYappyKeys');
@@ -569,7 +569,7 @@ Future<int?> _getMPriceListID() async {
 
       return responseData['records'][0]['id'];
     } else {
-      CurrentLogMessage.add('Error en _getMPriceListID: ${response.statusCode}, ${response.body}', level: 'ERROR', tag: '_getMPriceListID');
+      CurrentLogMessage.add('Error en _getMPriceListID: ${response.statusCode}, ${response.body}', level: 'ERROR', status: response.statusCode, tag: '_getMPriceListID');
     }
   } catch (e) {
     CurrentLogMessage.add('Error en _getMPriceListID: $e', level: 'ERROR', tag: '_getMPriceListID');
@@ -674,7 +674,7 @@ Future<int?> _getCDocType() async {
       final responseData = json.decode(response.body);
       return responseData['records'][0]['id'];
     } else {
-      CurrentLogMessage.add('Error en _getCDocType: ${response.statusCode}, ${response.body}', level: 'ERROR', tag: '_getCDocType');
+      CurrentLogMessage.add('Error en _getCDocType: ${response.statusCode}, ${response.body}', level: 'ERROR', status: response.statusCode, tag: '_getCDocType');
     }
   } catch (e) {
     CurrentLogMessage.add('Error en _getCDocType: $e', level: 'ERROR', tag: '_getCDocType');
