@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../localization/app_locale.dart';
+import '../product/favorite_products_store.dart';
 import '../product/product_repository.dart';
 import 'order_funtions.dart';
 
@@ -73,7 +73,7 @@ class _ProductSelectionPopupState extends State<ProductSelectionPopup> with Sing
   final Map<int, Map<String, dynamic>> _selectedProducts = {};
   final Map<int, int> _quantities = {};
   final Map<int, int> _initialQuantities = {};
-  final Set<int> _favoriteIDs = {};
+  final FavoriteProductsStore _favorites = FavoriteProductsStore.instance;
   final List<Map<String, dynamic>> _products = [];
   List<Map<String, dynamic>> _categories = [];
   late Set<int> _selectedCategoryIDs;
@@ -107,6 +107,7 @@ class _ProductSelectionPopupState extends State<ProductSelectionPopup> with Sing
     }
     _scrollController.addListener(_onScroll);
     ProductRepository.instance.addListener(_onRepositoryChanged);
+    _favorites.addListener(_onFavoritesChanged);
     _initialize();
   }
 
@@ -157,7 +158,12 @@ class _ProductSelectionPopupState extends State<ProductSelectionPopup> with Sing
     _searchController.dispose();
     _scrollController.dispose();
     ProductRepository.instance.removeListener(_onRepositoryChanged);
+    _favorites.removeListener(_onFavoritesChanged);
     super.dispose();
+  }
+
+  void _onFavoritesChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _onRepositoryChanged() async {
@@ -208,18 +214,9 @@ class _ProductSelectionPopupState extends State<ProductSelectionPopup> with Sing
   }
 
   Future<void> _initialize() async {
-    final prefs = await SharedPreferences.getInstance();
-    final favoriteKey = 'favorite_products_${ProductRepository.instance.catalogCacheNamespace}_${widget.priceListID ?? 0}';
-    final favorites = prefs.getStringList(favoriteKey) ?? prefs.getStringList('favorite_products') ?? const [];
-    _favoriteIDs.addAll(favorites.map(int.tryParse).whereType<int>());
+    await _favorites.load();
     _categories = await fetchProductCategory();
     await _loadFirstPage();
-  }
-
-  Future<void> _saveFavorites() async {
-    final prefs = await SharedPreferences.getInstance();
-    final favoriteKey = 'favorite_products_${ProductRepository.instance.catalogCacheNamespace}_${widget.priceListID ?? 0}';
-    await prefs.setStringList(favoriteKey, _favoriteIDs.map((id) => id.toString()).toList());
   }
 
   String _normalizeSearchText(String text) {
@@ -490,7 +487,7 @@ class _ProductSelectionPopupState extends State<ProductSelectionPopup> with Sing
                 child: TabBarView(
                   controller: _tabController,
                   children: [
-                    _buildProductGrid(_products.where((item) => _favoriteIDs.contains(item['id'])).toList()),
+                    _buildProductGrid(_products.where((item) => _favorites.contains(item['id'])).toList()),
                     _buildProductGrid(_products, loadMore: true),
                     _buildCategoryGrid(),
                   ],
@@ -589,7 +586,7 @@ class _ProductSelectionPopupState extends State<ProductSelectionPopup> with Sing
     if (id == null) return const SizedBox.shrink();
     final quantity = _quantities[id] ?? 0;
     final selected = quantity > 0;
-    final favorite = _favoriteIDs.contains(id);
+    final favorite = _favorites.contains(id);
     final colors = Theme.of(context).colorScheme;
     final stockLoading = product['stockLoading'] == true;
     final stock = product['QtyAvailable'];
@@ -696,12 +693,7 @@ class _ProductSelectionPopupState extends State<ProductSelectionPopup> with Sing
                           hoverColor: colors.primary.withOpacity(0.08),
                           highlightColor: colors.primary.withOpacity(0.12),
                         ),
-                        onPressed: () {
-                          setState(() {
-                            if (!_favoriteIDs.remove(id)) _favoriteIDs.add(id);
-                          });
-                          _saveFavorites();
-                        },
+                        onPressed: () => _favorites.toggle(id),
                         icon: Icon(
                           favorite ? Icons.favorite : Icons.favorite_border,
                           size: 20,

@@ -17,6 +17,7 @@ import 'product_new.dart';
 import 'product_details.dart';
 import 'product_funtions.dart';
 import '../../../shared/toast_message.dart';
+import 'favorite_products_store.dart';
 import 'product_repository.dart';
 import 'product_sync_controller.dart';
 import '../../../shared/custom_pagination.dart';
@@ -49,14 +50,21 @@ class _ProductListPageState extends State<ProductListPage> {
     super.initState();
     _loadProductCategory();
     ProductRepository.instance.addListener(_onRepositoryChanged);
+    FavoriteProductsStore.instance.addListener(_onFavoritesChanged);
+    FavoriteProductsStore.instance.load();
     _fetchProducts();
   }
 
   @override
   void dispose() {
     ProductRepository.instance.removeListener(_onRepositoryChanged);
+    FavoriteProductsStore.instance.removeListener(_onFavoritesChanged);
     productController.dispose();
     super.dispose();
+  }
+
+  void _onFavoritesChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _onRepositoryChanged() async {
@@ -261,6 +269,22 @@ class _ProductListPageState extends State<ProductListPage> {
                 ],
               ),
             ),
+            // Favorito
+            if (record['id'] is int)
+              IconButton(
+                tooltip: AppLocale.favorites.getString(context),
+                onPressed: () =>
+                    FavoriteProductsStore.instance.toggle(record['id'] as int),
+                icon: Icon(
+                  FavoriteProductsStore.instance.contains(record['id'])
+                      ? Icons.favorite
+                      : Icons.favorite_border,
+                  size: 22,
+                  color: FavoriteProductsStore.instance.contains(record['id'])
+                      ? Theme.of(context).colorScheme.error
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             // Flecha indicadora de acción
             Icon(Icons.chevron_right, color: Colors.grey.withOpacity(0.5)),
           ],
