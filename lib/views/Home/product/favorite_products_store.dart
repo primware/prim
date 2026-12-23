@@ -14,6 +14,8 @@ class FavoriteProductsStore extends ChangeNotifier {
 
   final Set<int> _ids = {};
   String? _loadedNamespace;
+  String? _loadingNamespace;
+  Future<void>? _loading;
 
   String get _namespace => ProductRepository.instance.catalogCacheNamespace;
   String get _key => '${_legacyKey}_$_namespace';
@@ -25,9 +27,15 @@ class FavoriteProductsStore extends ChangeNotifier {
   /// Carga los favoritos del servidor/cliente actual. Si todavía no existe la
   /// clave nueva, une los favoritos guardados antes por lista de precios
   /// (`favorite_products_<namespace>_<priceListID>`) y la clave genérica.
-  Future<void> load() async {
+  Future<void> load() {
     final namespace = _namespace;
-    if (_loadedNamespace == namespace) return;
+    if (_loadedNamespace == namespace) return Future.value();
+    if (_loading != null && _loadingNamespace == namespace) return _loading!;
+    _loadingNamespace = namespace;
+    return _loading = _load(namespace).whenComplete(() => _loading = null);
+  }
+
+  Future<void> _load(String namespace) async {
     final prefs = await SharedPreferences.getInstance();
     var stored = prefs.getStringList(_key);
     if (stored == null) {
