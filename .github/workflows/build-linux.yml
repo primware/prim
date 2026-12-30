@@ -1,6 +1,7 @@
 name: Build Linux (Flutter)
 
 on:
+  workflow_dispatch:
   workflow_call:
 
 permissions:

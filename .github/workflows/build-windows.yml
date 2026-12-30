@@ -1,6 +1,7 @@
 name: Build Windows (Flutter)
 
 on:
+  workflow_dispatch:
   workflow_call:
 
 permissions:
