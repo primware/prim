@@ -1,7 +1,7 @@
 name: Build Linux (Flutter)
 
 on:
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -10,7 +10,7 @@ jobs:
   build-linux:
     runs-on: ubuntu-22.04
     env:
-      ARTIFACT_NAME: linux-release-${{ github.run_number }}
+      ARTIFACT_NAME: linux-x64
 
     steps:
       - name: Checkout código
@@ -41,45 +41,14 @@ jobs:
       - name: Compilar release para Linux
         run: flutter build linux --release
 
-      - name: Verificar carpeta Release y listar contenido
+      - name: Verificar ejecutable de Prim POS
         shell: bash
-        run: |
-          candidates=(
-            "build/linux/x64/release/bundle"
-            "build/linux/arm64/release/bundle"
-            "build/linux/release/bundle"
-          )
-          releaseDir=""
-          for p in "${candidates[@]}"; do
-            if [ -d "$p" ]; then
-              releaseDir="$p"
-              break
-            fi
-          done
-          if [ -z "$releaseDir" ]; then
-            echo "No se encontró ninguna carpeta Release en: ${candidates[*]}"
-            exit 1
-          fi
+        run: test -s "build/linux/x64/release/bundle/primware"
 
-          echo "Carpeta Release detectada: $releaseDir"
-          find "$releaseDir" -type f -printf "%s  %p\n" | sort -n
-          echo "RELEASE_DIR=$releaseDir" >> "$GITHUB_ENV"
-
-      - name: Empaquetar ZIP
-        shell: bash
-        run: |
-          zipName="${ARTIFACT_NAME}.zip"
-          rm -f "$zipName"
-          (cd "$RELEASE_DIR" && zip -r "../$zipName" .)
-          mv "build/linux/x64/release/$zipName" "./" 2>/dev/null || true
-          mv "build/linux/arm64/release/$zipName" "./" 2>/dev/null || true
-          [ -f "$zipName" ] || { echo "No se pudo crear $zipName"; exit 1; }
-          ls -lh "$zipName"
-
-      - name: Subir artefacto (.zip)
+      - name: Subir distribución de Prim POS
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT_NAME }}
-          path: ${{ env.ARTIFACT_NAME }}.zip
+          path: build/linux/x64/release/bundle/
           if-no-files-found: error
           retention-days: 30

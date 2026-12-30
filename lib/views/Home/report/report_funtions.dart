@@ -6,6 +6,7 @@ import '../../../API/endpoint.dart';
 import 'close_cash_dates.dart';
 import '../../../API/token.api.dart';
 import '../../../API/user.api.dart';
+import '../../../API/pos.api.dart';
 import '../../Auth/auth_funtions.dart';
 
 Future<List<Map<String, dynamic>>> fetchRecords({required BuildContext context, String? filter, bool onlyMyRecords = true}) async {
@@ -132,18 +133,15 @@ Future<Map<String, dynamic>?> fetchCloseCash({required BuildContext context, req
   }
 }
 
-Future<Map<String, dynamic>> postNewCloseCash({
-  int? salesRepID,
+Future<Map<String, dynamic>> _postNewCloseCash({
+  required int salesRepID,
   required int terminalID,
-  required BuildContext context,
 }) async {
   try {
-    await usuarioAuth(context: context);
-
     // DateTrx no se envía: el servidor la asigna con su hora al crear el registro, para no
     // depender del reloj ni de la zona horaria del dispositivo.
     final Map<String, dynamic> data = {
-      if (salesRepID != null) "SalesRep_ID": {"id": salesRepID},
+      "SalesRep_ID": {"id": salesRepID},
       "C_POS_ID": {"id": terminalID},
     };
 
@@ -293,23 +291,59 @@ Future<Map<String, dynamic>> updateCloseCashDateTrx({required int cdsCloseCashID
   }
 }
 
-Future<int?> currentCloseCash() async {
-  final response = await get(
-    Uri.parse("${EndPoints.cdsCloseCash}?\$filter=DocStatus eq 'DR' and SalesRep_ID eq ${UserData.id}"),
-    headers: {'Content-Type': 'application/json', 'Authorization': Token.auth!},
-  );
+Future<Map<String, dynamic>> openCloseCash({
+  required Future<bool> Function() renewSession,
+}) async {
+  final salesRepID = UserData.id;
+  final terminalID = POS.cPosID;
+  if (salesRepID == null || salesRepID <= 0 || terminalID == null || terminalID <= 0) {
+    return {'success': false, 'message': 'Verifique el usuario y la terminal antes de cerrar la caja.'};
+  }
 
-  if (response.statusCode == 200) {
-    final data = json.decode(response.body);
-    final List records = data['records'] ?? [];
+  const failure = {'success': false, 'message': 'No se pudo verificar el borrador de caja. Intente nuevamente.'};
+  const sessionFailure = {'success': false, 'message': 'Verifique la sesión y la terminal antes de volver a intentar el cierre.'};
+  final uri = Uri.parse(EndPoints.cdsCloseCash).replace(queryParameters: {
+    r'$filter': "DocStatus eq 'DR' and SalesRep_ID eq $salesRepID and C_POS_ID eq $terminalID",
+    r'$orderby': 'DateTrx desc',
+    r'$top': '1',
+  });
 
+  bool sameSession() => UserData.id == salesRepID && POS.cPosID == terminalID;
+  Future<Response> lookup() => get(uri, headers: {'Authorization': Token.auth!}).timeout(const Duration(seconds: 30));
+
+  try {
+    final needsToken = Token.auth?.trim().isNotEmpty != true;
+    if (needsToken && (!await renewSession() || !sameSession())) return sessionFailure;
+    var response = await lookup();
+    if (response.statusCode == 401 && !needsToken) {
+      if (!await renewSession() || !sameSession()) return sessionFailure;
+      response = await lookup();
+    }
+    if (!sameSession()) return sessionFailure;
+    if (response.statusCode != 200) return failure;
+
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    if (data is! Map || data['isError'] == true || data['success'] == false) return failure;
+    final records = data['records'];
+    if (records is! List) return failure;
     if (records.isEmpty) {
-      return null;
+      if ((data['row-count'] ?? 0) != 0) return failure;
+      return await _postNewCloseCash(salesRepID: salesRepID, terminalID: terminalID);
     }
 
-    return records.first['id'] as int;
-  } else {
-    debugPrint('Error al verificar usuario: ${response.statusCode}, ${response.body}');
-    return null;
+    final draft = records.first;
+    final id = draft['id'];
+    if (id is! int || id <= 0 || draft['SalesRep_ID']['id'] != salesRepID ||
+        draft['C_POS_ID']['id'] != terminalID || draft['DocStatus']['id'] != 'DR') {
+      return failure;
+    }
+    final update = await updateCloseCashDateTrx(cdsCloseCashID: id);
+    if (update['success'] != true) return update;
+    if (!sameSession()) return sessionFailure;
+    final process = await refreshCloseCash(cdsCloseCashID: id);
+    return {...process, 'Record_ID': id};
+  } catch (e) {
+    debugPrint('Error al verificar el borrador de caja: $e');
+    return failure;
   }
 }

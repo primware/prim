@@ -976,28 +976,46 @@ class OrderDetailPage extends StatelessWidget {
           ],
         );
 
+        final code = fe?['responseCode']?.toString().trim() ?? '';
+        final message = fe?['responseMessage']?.toString().trim() ?? '';
+        final qrUrlData = fe?['url']?.toString().trim() ?? '';
+        if (code.isNotEmpty && code != '200') {
+          final invoiceId = int.tryParse(fe?['cInvoiceID']?.toString() ?? '');
+          final errorColor = Theme.of(context).colorScheme.error;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              left,
+              const SizedBox(height: 16),
+              Text(
+                '${AppLocale.electronicBill.getString(context)} · $code',
+                style: TextStyle(color: errorColor, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                message.isEmpty ? AppLocale.invoiceSendError.getString(context) : message,
+                style: TextStyle(color: textColor, fontSize: 14),
+              ),
+              if (invoiceId != null && invoiceId > 0) ...[
+                const SizedBox(height: 10),
+                ElevatedButton.icon(
+                  onPressed: () => syncFE(cInvoiceID: invoiceId),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: Text(AppLocale.retryFE.getString(context)),
+                  style: ElevatedButton.styleFrom(backgroundColor: ColorTheme.info, foregroundColor: Colors.white),
+                ),
+              ],
+            ],
+          );
+        }
+
         Widget? right;
-        if (fe != null && (fe['url']?.isNotEmpty ?? false)) {
-          final qrUrlData = fe['url']!;
+        if (qrUrlData.isNotEmpty) {
           right = Column(
             crossAxisAlignment: isMobile ? CrossAxisAlignment.center : CrossAxisAlignment.end,
             children: [
               Text(AppLocale.electronicBill.getString(context), style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
               const SizedBox(height: 6),
-              if (fe['responseCode'] != null && fe['responseCode']!.isNotEmpty && fe['responseCode'] != '200') ...[
-                Text(fe['responseMessage']!, style: const TextStyle(fontSize: 10, color: Colors.red)),
-                const SizedBox(height: 6),
-                ElevatedButton(
-                  onPressed: () => syncFE(cInvoiceID: fe['cInvoiceID']),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: ColorTheme.info,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                  ),
-                  child: Text(AppLocale.retryFE.getString(context), style: const TextStyle(fontSize: 10, color: Colors.white)),
-                ),
-              ],
-
               InkWell(
                 onTap: () {
                   launchUrl(Uri.parse(qrUrlData));
@@ -1099,9 +1117,11 @@ class OrderDetailPage extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                AppLocale.finalTotal.getString(context).toUpperCase(),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xff494371)),
+              Flexible(
+                child: Text(
+                  AppLocale.finalTotal.getString(context).toUpperCase(),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xff494371)),
+                ),
               ),
               Text(
                 "\$${formatAmount(grandTotal)}",
