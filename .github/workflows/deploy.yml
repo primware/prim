@@ -1,0 +1,15 @@
+name: Prim POS Desktop
+
+on:
+  push:
+    branches:
+      - deploy
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    uses: ./.github/workflows/build-linux.yml
+  windows:
+    uses: ./.github/workflows/build-windows.yml

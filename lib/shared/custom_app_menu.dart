@@ -622,58 +622,12 @@ class _MenuDrawerState extends State<MenuDrawer> {
   Future<void> _handleCloseCashLogic() async {
     setState(() => _isCreatingCloseCash = true);
 
-    // Verificar si ya hay un cierre de caja abierto
-    int? closeCashId = await currentCloseCash();
-    if (closeCashId != null) {
-      final updateResult = await updateCloseCashDateTrx(
-        cdsCloseCashID: closeCashId,
-      );
-      if (updateResult['success'] != true) {
-        if (!mounted) return;
-        setState(() => _isCreatingCloseCash = false);
-        ToastMessage.show(
-          context: context,
-          message:
-              updateResult['message']?.toString() ??
-              'No se pudo actualizar la fecha del cierre de caja.',
-          type: ToastType.failure,
-        );
-        return;
-      }
-
-      final processResult = await refreshCloseCash(cdsCloseCashID: closeCashId);
-      if (processResult['success'] != true) {
-        if (!mounted) return;
-        setState(() => _isCreatingCloseCash = false);
-        ToastMessage.show(
-          context: context,
-          message:
-              processResult['message']?.toString() ??
-              'No se pudo calcular el cierre de caja.',
-          type: ToastType.failure,
-        );
-        return;
-      }
-
-      if (!mounted) return;
-      setState(() => _isCreatingCloseCash = false);
-
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => CloseCashDetailPage(
-            record: {'success': true, 'Record_ID': closeCashId},
-          ),
-        ),
-      );
-      return;
-    }
-
     try {
-      final result = await postNewCloseCash(
-        context: context,
-        salesRepID: UserData.id,
-        terminalID: POS.cPosID!,
+      final result = await openCloseCash(
+        renewSession: () async {
+          if (!mounted) return false;
+          return usuarioAuth(context: context, forceNewToken: true);
+        },
       );
 
       if (!mounted) return;
@@ -700,7 +654,7 @@ class _MenuDrawerState extends State<MenuDrawer> {
       setState(() => _isCreatingCloseCash = false);
       ToastMessage.show(
         context: context,
-        message: 'Error al crear el cierre de caja',
+        message: 'No se pudo abrir el cierre de caja. Intente nuevamente.',
         type: ToastType.failure,
       );
     }

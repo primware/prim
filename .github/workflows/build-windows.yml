@@ -1,7 +1,7 @@
 name: Build Windows (Flutter)
 
 on:
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-2022
 
     env:
-      ARTIFACT_NAME: windows-release-${{ github.run_number }}
+      ARTIFACT_NAME: windows-x64
 
     steps:
       - name: Checkout código
@@ -37,41 +37,14 @@ jobs:
       - name: Compilar release para Windows
         run: flutter build windows --release
 
-      # <<< Selecciona la carpeta de salida correcta y verifica contenido >>>
-      - name: Verificar carpeta Release y listar contenido
-        shell: pwsh
-        run: |
-          $candidates = @(
-            'build/windows/x64/runner/Release',
-            'build/windows/arm64/runner/Release',
-            'build/windows/runner/Release' # ruta legacy
-          )
-          $releaseDir = $null
-          foreach ($p in $candidates) { if (Test-Path $p) { $releaseDir = $p; break } }
-          if (-not $releaseDir) { throw "No se encontró ninguna carpeta Release en: $($candidates -join ', ')" }
+      - name: Verificar ejecutable de Prim POS
+        shell: bash
+        run: test -s "build/windows/x64/runner/Release/primware.exe"
 
-          Write-Host "Carpeta Release detectada: $releaseDir"
-          Get-ChildItem -Recurse $releaseDir | Select-Object Length, FullName | Format-Table -AutoSize
-
-          # Guardar ruta para el siguiente paso
-          echo "RELEASE_DIR=$releaseDir" >> $env:GITHUB_ENV
-
-      # Empaquetar la carpeta Release correcta en un ZIP único
-      - name: Empaquetar ZIP
-        shell: pwsh
-        run: |
-          $zipName = "${{ env.ARTIFACT_NAME }}.zip"
-          if (Test-Path $zipName) { Remove-Item $zipName -Force }
-          Compress-Archive -Path "$env:RELEASE_DIR\*" -DestinationPath $zipName -Force
-          Write-Host "Empaquetado: $env:RELEASE_DIR -> $zipName"
-
-          # Mostrar tamaño final del ZIP
-          Get-Item $zipName | Select-Object Name, Length | Format-Table -AutoSize
-
-      - name: Subir artefacto (.zip)
+      - name: Subir distribución de Prim POS
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT_NAME }}
-          path: ${{ env.ARTIFACT_NAME }}.zip
+          path: build/windows/x64/runner/Release/
           if-no-files-found: error
           retention-days: 30
